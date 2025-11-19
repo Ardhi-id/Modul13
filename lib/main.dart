@@ -1,0 +1,494 @@
+// Imports
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+// 1. Model Class: Post (Langkah f)
+// Class ini memetakan data JSON dari API menjadi objek Dart.
+class Post {
+  final int id;
+  final int userId;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+
+  Post({
+    required this.id,
+    required this.userId,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+  });
+
+  // Factory constructor untuk membuat objek Post dari data JSON
+  factory Post.fromJson(Map<String, dynamic> json) {
+    return Post(
+      id: json['id'],
+      userId: json['userId'] ?? 1, // Memberi nilai default jika null
+      title: json['title'],
+      body: json['body'],
+      createdAt: DateTime.now(), // Waktu dicatat saat objek dibuat
+    );
+  }
+}
+
+// 2. Main Method dan MyApp (Langkah e)
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Flutter CRUD Demo',
+      theme: ThemeData(
+        primaryColor: Colors.indigo[900],
+        colorScheme: ColorScheme.fromSwatch().copyWith(
+          secondary: Colors.lightBlueAccent,
+        ),
+        scaffoldBackgroundColor: Colors.blueGrey[50],
+        appBarTheme: AppBarTheme(
+          backgroundColor: Colors.indigo[900],
+          elevation: 4,
+          titleTextStyle: GoogleFonts.montserrat(
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+      ),
+      home: const HomePage(),
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+// 3. HomePage (Langkah g)
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  // Variabel state untuk menyimpan data post yang berhasil dibuat/diupdate
+  Post? createdPost; // [cite: 45]
+
+  // --- Operasi CRUD: CREATE (Langkah h) ---
+  // Mengirim data baru ke API menggunakan HTTP POST
+  Future<void> createPost(String title, String body) async {
+    const url =
+        'https://jsonplaceholder.typicode.com/posts'; // Endpoint API publik [cite: 24]
+    final uri = Uri.parse(url);
+    try {
+      final response = await http.post(
+        uri,
+        headers: {'Content-type': 'application/json; charset=UTF-8'},
+        body: jsonEncode({
+          'title': title,
+          'body': body,
+          'userId': 1,
+        }), // [cite: 48]
+      );
+
+      // Pengecekan untuk memastikan widget masih ada di tree sebelum update state
+      if (!mounted) return;
+
+      // Status code 201 menandakan sukses (data berhasil dibuat)
+      if (response.statusCode == 201) {
+        // [cite: 48]
+        final data = jsonDecode(response.body);
+        setState(() {
+          createdPost = Post.fromJson(
+            data,
+          ); // Memperbarui state createdPost [cite: 49]
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Post berhasil ditambahkan!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Gagal menambahkan post')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
+  // --- Operasi CRUD: UPDATE (Langkah m) ---
+  // Mengirim pembaruan data ke API menggunakan HTTP PUT
+  Future<void> updatePost(int id, String title, String body) async {
+    // Ganti URL agar selalu menunjuk ke ID 1 untuk demo ini. [cite: 66]
+    final url = Uri.parse('https://jsonplaceholder.typicode.com/posts/1');
+    try {
+      final response = await http.put(
+        url,
+        headers: {'Content-type': 'application/json; charset=UTF-8'},
+        body: jsonEncode({
+          'id': 1, // Sesuaikan ID di body agar konsisten
+          'title': title,
+          'body': body,
+          'userId': 1,
+        }), // [cite: 65]
+      );
+
+      if (!mounted) return;
+
+      // Status code 200 OK menandakan update berhasil
+      if (response.statusCode == 200) {
+        // [cite: 65]
+        final data = jsonDecode(response.body);
+        setState(() {
+          // Update state 'createdPost' dengan data baru dari server
+          // Waktu pembuatan asli dipertahankan [cite: 65]
+          createdPost = Post(
+            id: data['id'],
+            userId: data['userId'] ?? createdPost!.userId,
+            title: data['title'],
+            body: data['body'],
+            createdAt: createdPost!.createdAt,
+          );
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Post berhasil diupdate!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Gagal mengupdate post')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
+  // --- Operasi CRUD: DELETE (Langkah q) ---
+  // Mengirim permintaan penghapusan data ke API menggunakan HTTP DELETE
+  Future<void> deletePost(int id) async {
+    final url = Uri.parse(
+      'https://jsonplaceholder.typicode.com/posts/$id',
+    ); // [cite: 82]
+    try {
+      final response = await http.delete(
+        url,
+        headers: {'Content-type': 'application/json; charset=UTF-8'},
+      );
+
+      if (!mounted) return;
+
+      // Status code 200 OK menandakan delete berhasil
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Post berhasil dihapus!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        // Atur state menjadi null untuk mengembalikan UI ke keadaan semula [cite: 80, 82]
+        setState(() {
+          createdPost = null;
+        });
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menghapus post'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  // --- Dialogs & UI Logic ---
+
+  // Dialog Konfirmasi Hapus (Langkah r)
+  void showDeleteConfirmationDialog(int id) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Konfirmasi Hapus'),
+        content: const Text(
+          'Apakah Anda yakin ingin menghapus post ini?',
+        ), // [cite: 85]
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context), // Hanya tutup dialog
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context); // Tutup dialog
+              deletePost(id); // Panggil fungsi delete
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red, // Warna merah menandakan aksi bahaya
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Dialog Update Post (Langkah n)
+  void showUpdatePostDialog(Post currentPost) {
+    // Inisialisasi controller dengan data yang sudah ada. [cite: 69]
+    final titleController = TextEditingController(text: currentPost.title);
+    final bodyController = TextEditingController(text: currentPost.body);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Update Post'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleController,
+              decoration: const InputDecoration(labelText: 'Nama'),
+            ),
+            TextField(
+              controller: bodyController,
+              decoration: const InputDecoration(labelText: 'Pekerjaan'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final updatedTitle = titleController.text.trim();
+              final updatedBody = bodyController.text.trim();
+
+              if (updatedTitle.isNotEmpty && updatedBody.isNotEmpty) {
+                updatePost(
+                  currentPost.id,
+                  updatedTitle,
+                  updatedBody,
+                ); // [cite: 69]
+                Navigator.pop(context);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Nama dan Pekerjaan harus diisi'),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo[900],
+            ),
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Dialog Tambah Post (Langkah i)
+  void showAddPostDialog() {
+    final titleController = TextEditingController();
+    final bodyController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tambah Post'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleController,
+              decoration: const InputDecoration(labelText: 'Nama'),
+            ),
+            TextField(
+              controller: bodyController,
+              decoration: const InputDecoration(labelText: 'Pekerjaan'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final title = titleController.text.trim();
+              final body = bodyController.text.trim();
+              if (title.isNotEmpty && body.isNotEmpty) {
+                createPost(title, body); // [cite: 53]
+                Navigator.pop(context);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Nama dan Pekerjaan harus diisi'),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo[900],
+            ),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 4. Build Method (Langkah g, k, j, o, s)
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Demo CRUD client-server')),
+      // Body menyesuaikan dengan state 'createdPost'
+      body: Center(
+        child: createdPost == null
+            ? Text(
+                // Tampilan jika belum ada data
+                'Demo CRUD client-server di Flutter', // [cite: 60]
+                style: GoogleFonts.montserrat(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.indigo[900],
+                ),
+              )
+            : ListView(
+                // Tampilan jika data sudah dibuat (READ) [cite: 60]
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Card(
+                      elevation: 8,
+                      shadowColor: Colors.indigo.withOpacity(0.3),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Ganti Text (judul) dengan Row yang berisi judul dan PopupMenuButton
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    createdPost!.title, // [cite: 75]
+                                    style: GoogleFonts.montserrat(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.indigo[900],
+                                    ),
+                                  ),
+                                ),
+                                // PopupMenuButton untuk Update & Delete (Langkah o)
+                                PopupMenuButton<String>(
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'update',
+                                      child: Text('Update'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('Delete'),
+                                    ),
+                                  ],
+                                  onSelected: (value) {
+                                    if (value == 'update') {
+                                      if (createdPost != null) {
+                                        showUpdatePostDialog(
+                                          createdPost!,
+                                        ); // [cite: 75]
+                                      }
+                                    } else if (value == 'delete') {
+                                      // Logika delete (Langkah s)
+                                      if (createdPost != null) {
+                                        // Panggil dialog konfirmasi dengan ID dari post yang aktif [cite: 91]
+                                        showDeleteConfirmationDialog(
+                                          createdPost!.id,
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              createdPost!.body,
+                              style: GoogleFonts.openSans(
+                                fontSize: 18,
+                                height: 1.5,
+                                color: Colors.blueGrey[900],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'id: ${createdPost!.id}',
+                              style: GoogleFonts.openSans(
+                                fontSize: 14,
+                                color: Colors.blueGrey[600],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'userID: ${createdPost!.userId}',
+                              style: GoogleFonts.openSans(
+                                fontSize: 14,
+                                color: Colors.blueGrey[600],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              DateFormat(
+                                "dd MMMM yyyy, HH:mm 'WIB'",
+                              ).format(createdPost!.createdAt),
+                              style: GoogleFonts.openSans(
+                                fontSize: 14,
+                                color: Colors.blueGrey[600],
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: showAddPostDialog, // Panggil dialog tambah (Langkah j, 55)
+        backgroundColor: Colors.indigo[900],
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: const Icon(Icons.add, size: 28),
+      ),
+    );
+  }
+}
